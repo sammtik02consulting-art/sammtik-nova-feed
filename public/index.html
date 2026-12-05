@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SAMMTIK NOVA FEED</title>
+<link rel="icon" href="icon.png">
+<meta name="theme-color" content="#ff8a00">
+<style>
+:root{--bg:#eef2ec;--cd:#fff;--tx:#17251e;--mu:#5d6b62;--pr:#0b5a16;--pt:#fff;--ac:#ff8a00;--bd:#d3dccf;--rd:#b3321f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111a15;--cd:#1a2620;--tx:#e6eee8;--mu:#93a499;--pr:#6cc08f;--pt:#0c1510;--ac:#ff9a1f;--bd:#2b3b32;--rd:#ee8472}}
+:root[data-theme="dark"]{--bg:#111a15;--cd:#1a2620;--tx:#e6eee8;--mu:#93a499;--pr:#6cc08f;--pt:#0c1510;--ac:#ff9a1f;--bd:#2b3b32;--rd:#ee8472}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font:16px/1.4 "Segoe UI",Roboto,system-ui,sans-serif}
+header{padding:6px 14px;background:#fff;color:#0b4f12;border-bottom:4px solid #ff8a00}
+header img{height:46px;width:auto;display:block}
+#t{min-height:0;padding:0 16px;font-size:14px;color:var(--pr);font-weight:600}
+#t:not(:empty){padding:8px 16px}
+main{flex:1;overflow:auto;padding:12px;width:100%;max-width:760px;margin:0 auto}
+nav{display:flex;background:var(--cd);border-top:1px solid var(--bd)}
+nav button{flex:1;border:0;background:none;color:var(--mu);padding:8px 2px;font:600 11px inherit;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;border-top:3px solid transparent}
+nav button span{font-size:20px}
+nav button.on{color:var(--pr);border-top-color:var(--ac)}
+.c{background:var(--cd);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px}
+.c h3{margin:0 0 10px;font-size:17px}
+.c h3 small{color:var(--mu);font-weight:400;font-size:13px;margin-left:6px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.k{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:600px){.k{grid-template-columns:repeat(4,1fr)}}
+.kp{background:var(--bg);border-radius:8px;padding:8px 10px}
+.kp span{display:block;font-size:12px;color:var(--mu)}
+.kp b{font-size:16px}
+.kp.w b{color:var(--rd)}
+label{display:block;font-size:14px;color:var(--mu);margin-bottom:10px}
+input,select,textarea{display:block;width:100%;margin-top:4px;padding:10px;font:16px inherit;font-family:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:8px}
+textarea{min-height:90px;font-size:13px}
+.b{background:var(--pr);color:var(--pt);border:0;border-radius:8px;padding:11px 16px;font:700 15px inherit;font-family:inherit;cursor:pointer}
+.b.d{background:none;color:var(--rd);border:1px solid var(--rd);padding:6px 10px;font-size:13px}
+.b.g{background:none;color:var(--pr);border:1px solid var(--pr)}
+.ln{padding:8px 0;border-top:1px solid var(--bd);font-size:14px}
+small{color:var(--mu)}
+header small{color:#0b4f12;font-weight:600;font-size:12px}
+:focus-visible{outline:3px solid var(--ac);outline-offset:1px}
+</style>
+</head>
+<body>
+<header class="row"><img src="logo.png" alt="SAMMTIK NOVA FEED, gestion de cheptel avicole"><small id="st" onclick="go('data')" style="cursor:pointer"></small></header>
+<div id="t" role="status"></div>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s);
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const def=()=>({cur:'$',lots:[],jours:[],sante:[],fin:[]});
+function load(){try{return Object.assign(def(),JSON.parse(localStorage.getItem('cheptel')))}catch(e){return def()}}
+function saveLocal(){try{localStorage.setItem('cheptel',JSON.stringify(S))}catch(e){}}
+function save(){saveLocal();if(tok){dirty=true;sync()}}
+let S=load(),tab='dash',ls='',pend='',tm;
+const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const sum=(a,k)=>a.reduce((s,x)=>s+(+x[k]||0),0);
+const g=id=>$('#'+id).value, n=id=>parseFloat(g(id))||0;
+const t=m=>{$('#t').textContent=m;clearTimeout(tm);tm=setTimeout(()=>{$('#t').textContent=''},2800)};
+const m=x=>(+x).toLocaleString('fr-FR',{maximumFractionDigits:2})+' '+esc(S.cur);
+const inp=(id,l,ty='text',v='',x='')=>`<label>${l}<input id="${id}" type="${ty}" value="${v}" ${x}></label>`;
+const sel=(id,l,o,v='')=>`<label>${l}<select id="${id}">${o.map(a=>`<option value="${a[0]}"${a[0]==v?' selected':''}>${esc(a[1])}</option>`).join('')}</select></label>`;
+const kp=(a,b,w)=>`<div class="kp${w?' w':''}"><span>${a}</span><b>${b}</b></div>`;
+const dl=(k,id)=>`<button class="b d" onclick="del('${k}','${id}')">${pend==k+id?'Confirmer ?':'Supprimer'}</button>`;
+const cur=()=>S.lots.find(l=>l.id==ls)||S.lots[0];
+const lsel=()=>`<label>Lot<select onchange="ls=this.value;render()">${S.lots.map(l=>`<option value="${l.id}"${l.id==cur().id?' selected':''}>${esc(l.nom)}</option>`).join('')}</select></label>`;
+const lname=id=>{const l=S.lots.find(l=>l.id==id);return l?esc(l.nom):'Général'};
+
+function st(l){
+  const j=S.jours.filter(x=>x.lot==l.id).sort((a,b)=>a.date<b.date?-1:1);
+  const mort=sum(j,'mort'),eff=l.eff-mort,alim=sum(j,'alim'),oeufs=sum(j,'oeufs');
+  const age=Math.max(0,Math.floor((Date.now()-new Date(l.date))/864e5));
+  const l7=j.filter(x=>x.oeufs!==undefined).slice(-7);
+  const ponte=l.type=='P'&&l7.length&&eff>0?sum(l7,'oeufs')/l7.length/eff*100:0;
+  const pw=[...j].reverse().find(x=>x.poids>0),poids=pw?pw.poids:0;
+  const ic=l.type=='C'&&poids>0&&eff>0?alim/(eff*poids/1000):0;
+  const f=S.fin.filter(x=>x.lot==l.id);
+  const rec=sum(f.filter(x=>x.t=='V'),'m'),dep=sum(f.filter(x=>x.t=='D'),'m')+(+l.cout||0);
+  return{mort,eff,alim,oeufs,age,ponte,poids,ic,rec,dep,mp:l.eff?mort/l.eff*100:0}
+}
+
+const PRO={
+C:[[1,'Vitamines anti-stress','vitamin'],[7,'Newcastle HB1 + bronchite','hb1'],[14,'Gumboro','gumboro'],[21,'Newcastle La Sota','sota']],
+P:[[1,'Marek (couvoir)','marek'],[7,'Newcastle HB1 + bronchite','hb1'],[14,'Gumboro','gumboro'],[21,'Newcastle La Sota','sota'],[28,'Gumboro (rappel)','gumboro'],[42,'Variole aviaire','variole'],[56,'Newcastle La Sota (rappel)','sota'],[112,'Newcastle + bronchite (avant ponte)','newcastle']]};
+function cal(l){
+  const td=today(),a0=new Date(l.date).getTime();
+  const ev=S.sante.filter(x=>x.lot==l.id).map(x=>({a:Math.round((new Date(x.date)-a0)/864e5),s:(x.acte+' '+x.prod).toLowerCase()}));
+  return`<div class="c"><h3>Calendrier de prophylaxie<small>indicatif</small></h3><small>Programme type à adapter avec votre vétérinaire. Une étape passe à « Fait » quand un acte est noté dans l’historique avec le mot indiqué.</small>`+PRO[l.type].map(([d,lab,kw])=>{
+    const due=new Date(a0+d*864e5).toISOString().slice(0,10);
+    const ok=ev.some(e=>e.s.includes(kw)&&e.a>=d-3&&e.a<=d+7);
+    const s=ok?'Fait ✔':due<td?'En retard':due==td?'Aujourd’hui':'À venir';
+    return`<div class="ln row"><div>J${d} · ${lab}<br><small>prévu le ${due} · mot à saisir : ${kw}</small></div><b style="${s=='En retard'?'color:var(--rd)':''}">${s}</b></div>`}).join('')+`</div>`
+}
+function serie(l){
+  const j=S.jours.filter(x=>x.lot==l.id).sort((a,b)=>a.date<b.date?-1:1);let e=l.eff,r=[];
+  j.forEach(x=>{e-=x.mort||0;if(l.type=='P'){if(x.oeufs!==undefined&&e>0)r.push([x.date.slice(5),x.oeufs/e*100])}else if(x.poids>0)r.push([x.date.slice(5),x.poids])});
+  return r.slice(-30)
+}
+function chart(pts,u){
+  if(pts.length<2)return'<small>Il faut au moins 2 saisies pour tracer la courbe.</small>';
+  const W=300,H=110,p=8,vs=pts.map(a=>a[1]),mx=Math.max(...vs,1e-9),mn=Math.min(...vs,0);
+  const X=i=>p+i*(W-2*p)/(pts.length-1),Y=v=>H-p-(v-mn)/((mx-mn)||1)*(H-2*p);
+  const d=pts.map((a,i)=>X(i).toFixed(1)+','+Y(a[1]).toFixed(1)).join(' ');
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Courbe"><line x1="${p}" x2="${W-p}" y1="${H-p}" y2="${H-p}" style="stroke:var(--bd)"/><polyline points="${d}" fill="none" style="stroke:var(--pr);stroke-width:2.5"/></svg><div class="row"><small>${pts[0][0]}</small><small>max ${mx.toFixed(1)} ${u}</small><small>${pts[pts.length-1][0]}</small></div>`
+}
+
+const V={
+dash(){
+  if(!S.lots.length)return`<div class="c"><h3>Bienvenue</h3>Créez votre premier lot dans l’onglet <b>Lots</b>, puis saisissez chaque jour la mortalité, l’aliment et les œufs ou le poids.</div>`;
+  return S.lots.map(l=>{const s=st(l),p=l.type=='P';
+    return`<div class="c"><h3>${esc(l.nom)}<small>${p?'Pondeuses':'Poulets de chair'}</small></h3><div class="k">
+    ${kp('Âge',s.age+' j ('+Math.floor(s.age/7)+' sem.)')}${kp('Effectif vivant',s.eff+' / '+l.eff)}${kp('Mortalité',s.mort+' ('+s.mp.toFixed(1)+' %)',s.mp>5)}${kp('Aliment',s.alim.toFixed(1)+' kg')}
+    ${p?kp('Œufs récoltés',s.oeufs)+kp('Ponte (7 jours)',s.ponte.toFixed(1)+' %'):kp('Poids moyen',s.poids?s.poids+' g':'—')+kp('Indice conso.',s.ic?s.ic.toFixed(2):'—')}
+    ${kp('Recettes',m(s.rec))}${kp('Dépenses',m(s.dep))}${kp('Résultat',m(s.rec-s.dep),s.rec-s.dep<0)}</div><h3 style="margin:14px 0 6px;font-size:14px">${p?'Taux de ponte par jour (%)':'Poids moyen (g)'}</h3>${chart(serie(l),p?'%':'g')}</div>`}).join('')
+},
+lots(){
+  return`<div class="c"><h3>Nouveau lot</h3>${inp('nom','Nom du lot','text','','placeholder="Ex : Bande 1"')}${sel('typ','Type',[['P','Pondeuses'],['C','Poulets de chair']])}${inp('dt','Date d’arrivée','date',today())}${inp('eff','Effectif au départ','number','','inputmode="numeric"')}${inp('cout','Coût d’achat des poussins (total)','number','','inputmode="decimal"')}${inp('sou','Souche (facultatif)')}<button class="b" onclick="addLot()">Ajouter le lot</button></div>`+
+  S.lots.map(l=>`<div class="c row"><div><b>${esc(l.nom)}</b><br><small>${l.type=='P'?'Pondeuses':'Poulets de chair'} · ${l.eff} sujets · arrivée ${l.date}${l.sou?' · '+esc(l.sou):''}</small></div>${dl('lots',l.id)}</div>`).join('')
+},
+saisie(){
+  if(!S.lots.length)return`<div class="c">Créez d’abord un lot dans l’onglet Lots.</div>`;
+  const l=cur(),p=l.type=='P';
+  const rows=S.jours.filter(x=>x.lot==l.id).sort((a,b)=>a.date<b.date?1:-1).slice(0,10);
+  return`<div class="c"><h3>Saisie du jour</h3>${lsel()}${inp('d','Date','date',today())}${inp('mort','Mortalité (nombre de morts)','number','0','inputmode="numeric"')}${inp('alim','Aliment consommé (kg)','number','','inputmode="decimal"')}${p?inp('oe','Œufs récoltés','number','','inputmode="numeric"')+inp('ca','Dont œufs cassés','number','','inputmode="numeric"'):inp('po','Poids moyen en grammes (si pesée)','number','','inputmode="numeric"')}<button class="b" onclick="addJ()">Enregistrer</button></div>
+  <div class="c"><h3>Dernières saisies</h3>${rows.length?rows.map(x=>`<div class="ln row"><div>${x.date}<br><small>Morts ${x.mort} · aliment ${x.alim} kg${p?' · œufs '+(x.oeufs||0)+(x.casses?' (dont '+x.casses+' cassés)':''):(x.poids?' · '+x.poids+' g':'')}</small></div>${dl('jours',x.id)}</div>`).join(''):'<small>Aucune saisie pour ce lot.</small>'}</div>`
+},
+sante(){
+  if(!S.lots.length)return`<div class="c">Créez d’abord un lot dans l’onglet Lots.</div>`;
+  const l=cur(),rows=S.sante.filter(x=>x.lot==l.id).sort((a,b)=>a.date<b.date?1:-1);
+  return`<div class="c"><h3>Vaccin ou traitement</h3>${lsel()}${inp('sd','Date','date',today())}${sel('sa','Type',[['Vaccin','Vaccin'],['Traitement','Traitement'],['Vitamines','Vitamines / déparasitage']])}${inp('sp','Produit utilisé','text','','placeholder="Ex : Newcastle HB1"')}${inp('sn','Remarque (facultatif)')}<button class="b" onclick="addS()">Enregistrer</button></div>
+  ${cal(l)}<div class="c"><h3>Historique sanitaire</h3>${rows.length?rows.map(x=>`<div class="ln row"><div>${x.date} · ${esc(x.acte)}<br><small>${esc(x.prod)}${x.note?' — '+esc(x.note):''}</small></div>${dl('sante',x.id)}</div>`).join(''):'<small>Aucun acte enregistré pour ce lot.</small>'}</div>`
+},
+fin(){
+  const rows=[...S.fin].sort((a,b)=>a.date<b.date?1:-1).slice(0,15);
+  const v=sum(S.fin.filter(x=>x.t=='V'),'m'),d=sum(S.fin.filter(x=>x.t=='D'),'m');
+  return`<div class="c"><h3>Nouvelle opération</h3>${sel('fl','Lot',[['','Général']].concat(S.lots.map(l=>[l.id,l.nom])))}${inp('fd','Date','date',today())}${sel('ft','Type',[['V','Vente (recette)'],['D','Dépense']])}${inp('fb','Libellé','text','','placeholder="Ex : Vente œufs, achat aliment"')}${inp('fm','Montant','number','','inputmode="decimal"')}<button class="b" onclick="addF()">Enregistrer</button></div>
+  <div class="c"><h3>Dernières opérations</h3><div class="k" style="margin-bottom:8px">${kp('Ventes',m(v))}${kp('Dépenses',m(d))}</div>${rows.length?rows.map(x=>`<div class="ln row"><div>${x.date} · ${esc(x.lib)}<br><small>${lname(x.lot)} · ${x.t=='V'?'+':'−'}${m(x.m)}</small></div>${dl('fin',x.id)}</div>`).join(''):'<small>Aucune opération.</small>'}</div>`
+},
+data(){
+  return`${acct()}<div class="c"><h3>Monnaie</h3>${inp('cu','Symbole affiché (ex : $, FC)','text',esc(S.cur))}<button class="b g" onclick="S.cur=g('cu')||'$';save();t('Monnaie mise à jour');render()">Appliquer</button></div>
+  <div class="c"><h3>Sauvegarde</h3><small>${tok?'Vos données sont aussi enregistrées dans votre compte et se synchronisent entre vos appareils. ':'Les données restent dans le navigateur de cet appareil. '}Pour les copier sur un autre appareil, copiez le texte ci-dessous puis collez-le dans la zone « Restaurer » de l’autre appareil.</small><textarea id="ex" readonly onclick="this.select()">${esc(JSON.stringify(S))}</textarea><button class="b g" style="margin-top:8px" onclick="cp()">Copier la sauvegarde</button></div>
+  <div class="c"><h3>Restaurer</h3><textarea id="im" placeholder="Collez ici une sauvegarde"></textarea><button class="b" style="margin-top:8px" onclick="imp()">Restaurer les données</button></div>
+  <div class="c row"><div><b>Tout effacer</b><br><small>Supprime toutes les données de cet appareil.</small></div><button class="b d" onclick="rst()">${pend=='rst'?'Confirmer ?':'Effacer'}</button></div>`
+}};
+
+const T={dash:['📊','Bilan'],lots:['🐔','Lots'],saisie:['✏️','Saisie'],sante:['💉','Santé'],fin:['💰','Argent'],data:['⚙️','Données']};
+function go(k){tab=k;pend='';render()}
+function render(){
+  $('#nav').innerHTML=Object.entries(T).map(([k,v])=>`<button class="${k==tab?'on':''}" onclick="go('${k}')"><span>${v[0]}</span>${v[1]}</button>`).join('');
+  $('#app').innerHTML=V[tab]();
+}
+function del(k,id){
+  if(pend==k+id){S[k]=S[k].filter(x=>x.id!=id);if(k=='lots'){['jours','sante','fin'].forEach(c=>S[c]=S[c].filter(x=>x.lot!=id))}save();pend='';t('Supprimé')}else pend=k+id;
+  render()
+}
+function addLot(){
+  const nom=g('nom').trim(),eff=n('eff');
+  if(!nom||eff<=0||!g('dt'))return t('Indiquez le nom, la date et l’effectif.');
+  const o={id:uid(),nom,type:g('typ'),date:g('dt'),eff,cout:n('cout'),sou:g('sou').trim()};
+  S.lots.push(o);ls=o.id;save();t('Lot ajouté ✔');render()
+}
+function addJ(){
+  const l=cur(),o={id:uid(),lot:l.id,date:g('d'),mort:n('mort'),alim:n('alim')};
+  if(!o.date)return t('Choisissez une date.');
+  if(l.type=='P'){o.oeufs=n('oe');o.casses=n('ca')}else o.poids=n('po');
+  S.jours.push(o);save();t('Enregistré ✔');render()
+}
+function addS(){
+  const l=cur(),o={id:uid(),lot:l.id,date:g('sd'),acte:g('sa'),prod:g('sp').trim(),note:g('sn').trim()};
+  if(!o.date||!o.prod)return t('Indiquez la date et le produit.');
+  S.sante.push(o);save();t('Enregistré ✔');render()
+}
+function addF(){
+  const o={id:uid(),lot:g('fl'),date:g('fd'),t:g('ft'),lib:g('fb').trim(),m:n('fm')};
+  if(!o.date||!o.lib||o.m<=0)return t('Indiquez la date, le libellé et le montant.');
+  S.fin.push(o);save();t('Enregistré ✔');render()
+}
+function cp(){
+  const el=$('#ex');el.select();
+  try{navigator.clipboard.writeText(el.value).then(()=>t('Sauvegarde copiée ✔'),()=>t('Sélectionnez le texte et copiez-le.'))}catch(e){t('Sélectionnez le texte et copiez-le.')}
+}
+function imp(){
+  try{const d=JSON.parse(g('im'));if(!Array.isArray(d.lots)||!Array.isArray(d.jours))throw 0;S=Object.assign(def(),d);save();t('Données restaurées ✔');render()}catch(e){t('Sauvegarde invalide.')}
+}
+function rst(){if(pend=='rst'){S=def();save();pend='';t('Données effacées')}else pend='rst';render()}
+/* synchronisation en ligne (serveur SAMMTIK NOVA FEED) */
+let tok=null,last={},wt,busy=false,again=false,dirty=false;
+try{tok=localStorage.getItem('nova_token')}catch(e){}
+const em=()=>{try{return localStorage.getItem('nova_email')||''}catch(e){return ''}};
+const SL={local:'📱 Cet appareil seulement',wait:'Connexion…',sync:'☁ Synchronisé',err:'⚠ Non synchronisé'};
+const setSt=k=>{const e=$('#st');if(e)e.textContent=SL[k]};
+const sj=o=>JSON.stringify(o,(k,v)=>v&&typeof v=='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);
+const cl=o=>JSON.parse(JSON.stringify(o));
+const docs=()=>{const d={meta:{cur:S.cur,lots:S.lots,sante:S.sante,fin:S.fin}};S.lots.forEach(l=>{d['j_'+l.id]={rows:S.jours.filter(x=>x.lot==l.id)}});return d};
+function fromDocs(m){const j=[];Object.keys(m).forEach(k=>{if(k.slice(0,2)=='j_')j.push(...cl(m[k].rows||[]))});const mt=cl(m.meta);return Object.assign(def(),{cur:mt.cur||'$',lots:mt.lots||[],sante:mt.sante||[],fin:mt.fin||[],jours:j})}
+async function api(p,o={}){
+  const r=await fetch('/api/'+p,Object.assign({},o,{headers:Object.assign({'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{})}));
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw Object.assign(new Error(j.error||'Erreur réseau'),{status:r.status});
+  return j}
+const acct=()=>tok?`<div class="c"><h3>Compte</h3><small>Connecté : ${esc(em())}. Vos données sont enregistrées en ligne et se synchronisent entre vos appareils.</small><div style="margin-top:10px"><button class="b g" onclick="pull(true)">Synchroniser maintenant</button> <button class="b d" onclick="logout()">Se déconnecter</button></div></div>`
+:`<div class="c"><h3>Compte</h3><small>Connectez-vous pour retrouver vos données sur tous vos appareils.</small>${inp('em','Adresse e-mail','email','','autocomplete="username"')}${inp('pw','Mot de passe (6 caractères minimum)','password','','autocomplete="current-password"')}<button class="b" onclick="login('login')">Se connecter</button> <button class="b g" onclick="login('register')">Créer un compte</button></div>`;
+async function login(k){
+  const email=g('em').trim(),password=g('pw');
+  try{const r=await api(k,{method:'POST',body:JSON.stringify({email,password})});
+    tok=r.token;try{localStorage.setItem('nova_token',tok);localStorage.setItem('nova_email',email)}catch(e){}
+    last={};setSt('wait');t('Connecté ✔');render();await pull(true)}
+  catch(e){t(e.message)}}
+function logout(){tok=null;last={};dirty=false;try{localStorage.removeItem('nova_token')}catch(e){}setSt('local');t('Déconnecté');render()}
+function sync(){clearTimeout(wt);wt=setTimeout(push,700)}
+async function push(){
+  if(busy){again=true;return}
+  busy=true;let ok=false;
+  try{const d=docs();
+    for(const k in d){const s=sj(d[k]);if(last[k]!==s){await api('docs/'+k,{method:'PUT',body:JSON.stringify(d[k])});last[k]=s}}
+    for(const k of Object.keys(last)){if(!d[k]){await api('docs/'+k,{method:'DELETE'});delete last[k]}}
+    ok=true;setSt('sync')}
+  catch(e){if(e.status==401)logout();else setSt('err')}
+  busy=false;
+  if(again){again=false;return push()}
+  if(ok)dirty=false}
+async function pull(first){
+  if(!tok||busy||dirty)return;
+  try{const m=await api('docs');
+    if(!m.meta){if(S.lots.length){dirty=true;sync()}else setSt('sync');return}
+    const ks=Object.keys(m);
+    if(ks.length==Object.keys(last).length&&ks.every(k=>last[k]===sj(m[k]))){setSt('sync');return}
+    if(first&&S.lots.length){try{localStorage.setItem('cheptel_avant_sync',JSON.stringify(S))}catch(e){}}
+    last={};ks.forEach(k=>last[k]=sj(m[k]));
+    S=fromDocs(m);saveLocal();setSt('sync');t('Données du compte chargées ✔');
+    if(!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))render()}
+  catch(e){if(e.status==401)logout();else setSt('err')}}
+setSt(tok?'wait':'local');
+if(tok)pull(true);
+setInterval(()=>{if(document.visibilityState=='visible')pull()},60000);
+render();
+</script>
+</body>
+</html>
